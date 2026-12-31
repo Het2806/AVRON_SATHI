@@ -199,7 +199,7 @@ export async function updateClauseStatus(clauseId: string, status: string): Prom
 export async function fetchTasks(): Promise<Task[]> {
   const { data, error } = await supabase
     .from('compliance_tasks')
-    .select('id, title, description, status, priority, due_date, due_at, department_id, clause_id, review_remarks, created_at, department:departments(name)')
+    .select('id, title, description, status, priority, due_date, due_at, department_id, clause_id, review_remarks, created_at, department:departments!compliance_tasks_department_id_fkey(name)')
     .order('created_at', { ascending: false });
   if (error) throw new Error('tasks_read_failed');
   return (data ?? []) as unknown as Task[];

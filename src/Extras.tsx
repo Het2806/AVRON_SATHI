@@ -3,9 +3,10 @@ import { ShieldCheck } from 'lucide-react';
 import * as db from '@/lib/queries';
 
 /** Official logo: public/logo.png. Shield dikhase jyare file na hoy. */
-export function BrandMark() {
+export function BrandMark({ size = 'regular' }: { size?: 'regular' | 'large' }) {
   const [missing, setMissing] = useState(false);
-  return <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#0b2f7a] text-white">
+  const dimensions = size === 'large' ? 'h-14 w-14 rounded-2xl' : 'h-11 w-11 rounded-xl';
+  return <div className={`grid ${dimensions} shrink-0 place-items-center overflow-hidden bg-[#0b2f7a] text-white`}>
     {missing ? <ShieldCheck size={21} /> : <img src="/mark.png" alt="Nabh Sathi" onError={() => setMissing(true)} className="h-full w-full bg-white object-contain" />}
   </div>;
 }

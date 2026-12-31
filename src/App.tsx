@@ -92,6 +92,7 @@ function App() {
     if (data.session?.user) {
       const p = await db.fetchProfile(data.session.user.id);
       setProfile(p);
+      if (p?.hospital_id) setHospital(await db.fetchHospital(p.hospital_id));
       setScreen(p?.hospital_id ? 'workspace' : 'setup');
     }
   }} />;
@@ -158,7 +159,7 @@ function AuthScreen({ onAuthed }: { onAuthed: () => Promise<void> }) {
     <section className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-[#0b2f7a] px-14 py-12 text-white lg:flex">
       <div className="absolute right-[-8rem] top-[-8rem] h-[25rem] w-[25rem] rounded-full border border-white/10" />
       <div className="absolute bottom-[-12rem] left-[-6rem] h-[32rem] w-[32rem] rounded-full border border-[#14b89a]/20" />
-      <BrandLockup light />
+      <BrandLockup light large />
       <div className="relative max-w-lg pb-12">
         <p className="mb-5 text-xs font-semibold uppercase tracking-[0.28em] text-[#5fe0c4]">Quality, made visible</p>
         <h1 className="font-display text-5xl font-semibold leading-[1.08] tracking-[-0.04em]">Your Smart Accreditation Partner</h1>
@@ -169,7 +170,7 @@ function AuthScreen({ onAuthed }: { onAuthed: () => Promise<void> }) {
     </section>
     <section className="relative flex w-full items-center justify-center px-6 py-12 lg:w-[54%]">
       <div className="w-full max-w-md">
-        <div className="mb-10 lg:hidden"><BrandLockup /></div>
+        <div className="mb-10 lg:hidden"><BrandLockup large /></div>
         <div className="mb-8">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-[#0b8f77]">Secure workspace</p>
           <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-[#0b2f7a]">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</h2>
@@ -310,8 +311,8 @@ function Workspace({ profile, hospital, onSignOut }: { profile: db.Profile | nul
   </div>;
 }
 
-function BrandLockup({ light = false }: { light?: boolean }) {
-  return <div className="flex items-center gap-3"><BrandMark /><div><p className={`font-display text-xl font-semibold tracking-tight ${light ? 'text-white' : 'text-[#0b2f7a]'}`}>Nabh Sathi</p><p className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${light ? 'text-white/45' : 'text-[#829398]'}`}>AVRON Hospital</p></div></div>;
+function BrandLockup({ light = false, large = false }: { light?: boolean; large?: boolean }) {
+  return <div className="flex items-center gap-3"><BrandMark size={large ? 'large' : 'regular'} /><div><p className={`font-display ${large ? 'text-2xl' : 'text-xl'} font-semibold tracking-tight ${light ? 'text-white' : 'text-[#0b2f7a]'}`}>Nabh Sathi</p><p className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${light ? 'text-white/45' : 'text-[#829398]'}`}>Hospital quality workspace</p></div></div>;
 }
 
 function Sidebar({ activeView, navigate, collapsed, mobileOpen, closeMobile, profile, hospital }: { activeView: ViewKey; navigate: (v: ViewKey) => void; collapsed: boolean; mobileOpen: boolean; closeMobile: () => void; profile: db.Profile | null; hospital: db.Hospital | null }) {
