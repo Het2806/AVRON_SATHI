@@ -7,14 +7,15 @@ import Tickets, { RoleManager } from './Tickets';
 import Certificates from './Certificates';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AlertCircle, AlertTriangle, ArrowUpRight, BarChart3, Bell, BookOpenCheck, CalendarDays, Check,
-  CheckCircle2, ChevronDown, ClipboardCheck, Clock3, CloudUpload, FileCheck2, FileText, Hospital, LayoutDashboard,
-  ListChecks, LockKeyhole, LogOut, Menu, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, ShieldCheck,
-  Target, UserRound, UsersRound, X, XCircle, Zap, type LucideIcon,
+  Activity, AlertCircle, AlertTriangle, ArrowUpRight, BarChart3, Bell, BookOpenCheck, CalendarDays, Check, Download,
+  CheckCircle2, ChevronDown, ClipboardCheck, FileCheck2, FileText, Hospital, LayoutDashboard,
+  ListChecks, LockKeyhole, LogOut, Menu, PanelLeftClose, Plus, ShieldCheck,
+  Target, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { supabase } from '@/lib/supabase';
 import * as db from '@/lib/queries';
+import { canInstallApp, isIos, isStandalone, promptInstall } from '@/lib/pwa';
 
 type ViewKey = 'dashboard' | 'tasks' | 'standards' | 'departments' | 'employees' | 'documents' | 'certificates' | 'audits' | 'capa' | 'reports' | 'activity' | 'training' | 'registers' | 'calendar' | 'approvals' | 'search';
 type Screen = 'auth' | 'setup' | 'workspace';
@@ -119,6 +120,34 @@ function LoadingScreen() {
   </div>;
 }
 
+function InstallAppControl({ compact = false }: { compact?: boolean }) {
+  const [available, setAvailable] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [showIosHint, setShowIosHint] = useState(false);
+  const ios = isIos();
+
+  useEffect(() => {
+    const refresh = () => {
+      setAvailable(canInstallApp());
+      setInstalled(isStandalone());
+    };
+    refresh();
+    window.addEventListener('pwa-install-available', refresh);
+    window.addEventListener('appinstalled', refresh);
+    return () => {
+      window.removeEventListener('pwa-install-available', refresh);
+      window.removeEventListener('appinstalled', refresh);
+    };
+  }, []);
+
+  if (installed || (!available && !ios)) return null;
+  if (ios) return <div className={compact ? 'px-4 pb-3' : 'mb-6'}>
+    <button type="button" onClick={() => setShowIosHint((value) => !value)} className={`flex items-center gap-2 rounded-lg border border-[#c9d9ef] text-xs font-semibold text-[#0b2f7a] transition hover:bg-[#eef5ff] ${compact ? 'w-full px-3 py-2.5' : 'px-3.5 py-2.5'}`}><Download size={15} />Install app</button>
+    {showIosHint && <p className="mt-2 max-w-xs text-[11px] leading-5 text-[#9db0c8]">On iPhone or iPad, tap Share, then choose Add to Home Screen.</p>}
+  </div>;
+  return <button type="button" onClick={async () => { await promptInstall(); setAvailable(false); }} className={`flex items-center gap-2 rounded-lg bg-white text-xs font-semibold text-[#0b2f7a] shadow-sm transition hover:bg-[#eef5ff] ${compact ? 'mx-4 mb-3 px-3 py-2.5' : 'mb-6 px-3.5 py-2.5'}`}><Download size={15} />Install app</button>;
+}
+
 function AuthScreen({ onAuthed }: { onAuthed: () => Promise<void> }) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
@@ -171,6 +200,7 @@ function AuthScreen({ onAuthed }: { onAuthed: () => Promise<void> }) {
     <section className="relative flex w-full items-center justify-center px-6 py-12 lg:w-[54%]">
       <div className="w-full max-w-md">
         <div className="mb-10 lg:hidden"><BrandLockup large /></div>
+        <InstallAppControl />
         <div className="mb-8">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-[#0b8f77]">Secure workspace</p>
           <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-[#0b2f7a]">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</h2>
@@ -201,7 +231,7 @@ function SetupScreen({ profile, hospital, onDone }: { profile: db.Profile | null
   const [hName, setHName] = useState('');
   const [hCode, setHCode] = useState('');
   const [adminName, setAdminName] = useState(profile?.full_name && profile.full_name !== 'Hospital User' ? profile.full_name : '');
-  const [joinEmail, setJoinEmail] = useState(profile?.email ?? '');
+  const joinEmail = profile?.email ?? '';
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -282,7 +312,7 @@ function Workspace({ profile, hospital, onSignOut }: { profile: db.Profile | nul
           </div>
         </header>
         <main className="mx-auto max-w-[1500px] px-5 pb-24 pt-6 sm:px-8 sm:py-8 sm:pb-24 lg:pb-8">
-          {activeView === 'dashboard' ? <Dashboard profile={profile} onNavigate={navigate} onNotice={showNotice} />
+          {activeView === 'dashboard' ? <Dashboard profile={profile} onNavigate={navigate} />
             : activeView === 'tasks' ? <Tickets profile={profile} onNotice={showNotice} />
             : activeView === 'standards' ? <><StandardsView profile={profile} onNotice={showNotice} /><Records key="evidence" kind="evidence" profile={profile} onNotice={showNotice} /></>
             : activeView === 'departments' ? <DepartmentsView profile={profile} onNotice={showNotice} />
@@ -291,13 +321,13 @@ function Workspace({ profile, hospital, onSignOut }: { profile: db.Profile | nul
             : activeView === 'certificates' ? <Certificates profile={profile} onNotice={showNotice} />
             : activeView === 'audits' ? <><AuditsView profile={profile} onNotice={showNotice} /><Records key="audit_finding" kind="audit_finding" profile={profile} onNotice={showNotice} /></>
             : activeView === 'capa' ? <><CapaView profile={profile} onNotice={showNotice} /><Records key="capa_note" kind="capa_note" profile={profile} onNotice={showNotice} /></>
-            : activeView === 'reports' ? <ReportsView profile={profile} onNotice={showNotice} />
+            : activeView === 'reports' ? <ReportsView />
             : activeView === 'registers' ? <Registers profile={profile} onNotice={showNotice} />
             : activeView === 'search' ? <GlobalSearch />
             : activeView === 'calendar' ? <Calendar onNotice={showNotice} />
             : activeView === 'approvals' ? <Approvals onNotice={showNotice} />
             : activeView === 'training' ? <Records key="training" kind="training" profile={profile} onNotice={showNotice} />
-            : <ActivityView profile={profile} />}
+            : <ActivityView />}
         </main>
       </div>
     </div>
@@ -306,7 +336,7 @@ function Workspace({ profile, hospital, onSignOut }: { profile: db.Profile | nul
         <button key={key} onClick={() => navigate(key)} aria-current={activeView === key ? 'page' : undefined} className={`flex min-h-14 flex-col items-center justify-center text-[11px] ${activeView === key ? 'font-semibold text-[#0b2f7a]' : 'text-gray-500'}`}><Icon size={20} />{text}</button>)}
       <button onClick={() => setMobileOpen(true)} className="flex min-h-14 flex-col items-center justify-center text-[11px] text-gray-500"><Menu size={20} />Menu</button>
     </nav>
-    {showNotifications && <NotificationPanel profile={profile} close={() => setShowNotifications(false)} onNotice={showNotice} />}
+    {showNotifications && <NotificationPanel close={() => setShowNotifications(false)} onNotice={showNotice} />}
     {notice && <div className="fixed bottom-20 right-3 z-40 lg:bottom-6 lg:right-6 flex max-w-sm items-center gap-3 rounded-xl bg-[#0b2f7a] px-4 py-3 text-sm font-medium text-white shadow-2xl shadow-[#0b2f7a]/25"><CheckCircle2 size={17} className="text-[#5fe0c4]" />{notice}<button onClick={() => setNotice('')} className="ml-2 text-white/50 hover:text-white"><X size={15} /></button></div>}
   </div>;
 }
@@ -336,6 +366,7 @@ function Sidebar({ activeView, navigate, collapsed, mobileOpen, closeMobile, pro
           <button onClick={() => navigate('activity')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${activeView === 'activity' ? 'bg-white/10 text-white' : 'text-white/55 hover:bg-white/5 hover:text-white'}`}><Activity size={17} /><span>Activity logs</span></button>
         </div>
       </nav>
+      <InstallAppControl compact />
       <div className="m-4 rounded-xl border border-white/10 bg-white/5 p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Workspace</p><p className="mt-1 truncate text-sm font-semibold">{hospital?.name ?? 'Hospital'}</p><p className="mt-0.5 text-[10px] text-white/35">Code · {hospital?.code ?? '—'}</p></div>
     </aside></>;
 }
@@ -367,7 +398,7 @@ function MetricCard({ label, value, detail, icon: Icon, accent }: { label: strin
   </div>;
 }
 
-function NotificationPanel({ profile, close, onNotice }: { profile: db.Profile | null; close: () => void; onNotice: (m: string) => void }) {
+function NotificationPanel({ close, onNotice }: { close: () => void; onNotice: (m: string) => void }) {
   const [items, setItems] = useState<db.NotificationRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -393,7 +424,7 @@ function NotificationPanel({ profile, close, onNotice }: { profile: db.Profile |
   </div>;
 }
 
-function Dashboard({ profile, onNavigate, onNotice }: { profile: db.Profile | null; onNavigate: (v: ViewKey) => void; onNotice: (m: string) => void }) {
+function Dashboard({ profile, onNavigate }: { profile: db.Profile | null; onNavigate: (v: ViewKey) => void }) {
   const [data, setData] = useState<{ tasks: db.Task[]; standards: db.Standard[]; chapters: db.Chapter[]; clauses: db.Clause[]; capas: db.Capa[]; activity: db.ActivityRow[]; departments: db.Department[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -410,7 +441,6 @@ function Dashboard({ profile, onNavigate, onNotice }: { profile: db.Profile | nu
   const total = data?.clauses.length ?? 0;
   const compliant = data?.clauses.filter((c) => c.compliance_status === 'compliant').length ?? 0;
   const partial = data?.clauses.filter((c) => c.compliance_status === 'partially_compliant').length ?? 0;
-  const nonCompliant = data?.clauses.filter((c) => c.compliance_status === 'non_compliant').length ?? 0;
   const readiness = total > 0 ? Math.round((compliant / total) * 100) : 0;
   const openTasks = data?.tasks.filter((t) => !['approved', 'completed', 'closed', 'rejected', 'resolved'].includes(t.status)) ?? [];
   const overdue = openTasks.filter((t) => t.due_at ? new Date(t.due_at) < new Date() : !!t.due_date && new Date(t.due_date) < new Date(new Date().toDateString()));
@@ -474,7 +504,7 @@ function Dashboard({ profile, onNavigate, onNotice }: { profile: db.Profile | nu
   </div>;
 }
 
-function TasksView({ profile, onNotice }: { profile: db.Profile | null; onNotice: (m: string) => void }) {
+export function TasksView({ profile, onNotice }: { profile: db.Profile | null; onNotice: (m: string) => void }) {
   const [tasks, setTasks] = useState<db.Task[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -881,7 +911,7 @@ function CapaView({ profile, onNotice }: { profile: db.Profile | null; onNotice:
     </>} />;
 }
 
-function ReportsView({ profile, onNotice }: { profile: db.Profile | null; onNotice: (m: string) => void }) {
+function ReportsView() {
   const [clauses, setClauses] = useState<db.Clause[] | null>(null);
   const [tasks, setTasks] = useState<db.Task[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -911,7 +941,7 @@ function ReportsView({ profile, onNotice }: { profile: db.Profile | null; onNoti
     </div>} />;
 }
 
-function ActivityView({ profile }: { profile: db.Profile | null }) {
+function ActivityView() {
   const [logs, setLogs] = useState<db.ActivityRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => { setFailed(false); try { setLogs(await db.fetchActivity()); } catch { setFailed(true); } }, []);
